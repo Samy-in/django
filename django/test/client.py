@@ -972,7 +972,8 @@ class ClientMixin:
         session = await self.asession()
         if session:
             request.session = session
-            request.user = await aget_user(request)
+            # alogout() reads the user from request.auser(), not request.user.
+            request.auser = partial(aget_user, request)
         else:
             engine = import_module(settings.SESSION_ENGINE)
             request.session = engine.SessionStore()

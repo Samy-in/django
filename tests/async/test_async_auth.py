@@ -6,6 +6,7 @@ from django.contrib.auth import (
     aupdate_session_auth_hash,
 )
 from django.contrib.auth.models import AnonymousUser, User
+from django.contrib.auth.signals import user_logged_out
 from django.http import HttpRequest
 from django.test import TestCase, override_settings
 
@@ -84,6 +85,34 @@ class AsyncAuthTest(TestCase):
         await self.client.alogout()
         user = await aget_user(request)
         self.assertIsInstance(user, AnonymousUser)
+
+    async def test_client_alogout_signal_receives_user(self):
+        await self.client.alogin(username="testuser", password="testpw")
+        received = []
+
+        def receiver(sender, user, **kwargs):
+            received.append(user)
+
+        user_logged_out.connect(receiver)
+        try:
+            await self.client.alogout()
+        finally:
+            user_logged_out.disconnect(receiver)
+        self.assertEqual(received, [self.test_user])
+
+    def test_client_logout_signal_receives_user(self):
+        self.client.login(username="testuser", password="testpw")
+        received = []
+
+        def receiver(sender, user, **kwargs):
+            received.append(user)
+
+        user_logged_out.connect(receiver)
+        try:
+            self.client.logout()
+        finally:
+            user_logged_out.disconnect(receiver)
+        self.assertEqual(received, [self.test_user])
 
     async def test_change_password(self):
         await self.client.alogin(username="testuser", password="testpw")
